@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {readFile, stat} from 'node:fs/promises';
 import {resolve, extname, sep} from 'node:path';
 import {ReviewError, buildContext, generateReview} from './review.js';
+import {buildProcedureContext, generateProcedureInquiry} from './procedure-inquiry.js';
 const mime = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.csv':'text/csv', '.gz':'application/gzip', '.wasm':'application/wasm', '.png':'image/png', '.svg':'image/svg+xml', '.ico':'image/x-icon'};
 function json(res, status, body) {
   res.writeHead(status, {'Content-Type':'application/json', 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff'});
@@ -18,7 +19,7 @@ async function readJSON(req) {
   for await (const part of req) { size += part.length; if (size > 65536) throw new ReviewError('Bill request is too large.', 413); parts.push(part); }
   try { return JSON.parse(Buffer.concat(parts).toString()); } catch { throw new ReviewError('Send a valid bill review request.'); }
 }
-export function createHandler({pricing, apiKey, model, origin, dist = resolve('dist'), generate = generateReview, rateLimit = 10, maxDailyRequests = 200, now = Date.now}) {
+export function createHandler({pricing, apiKey, model, origin, dist = resolve('dist'), generate = generateReview, generateInquiry = generateProcedureInquiry, rateLimit = 10, maxDailyRequests = 200, now = Date.now}) {
   const clients = new Map(); let active = 0, daily = 0, dayStart = now();
   return async (req,res) => {
     try {
@@ -38,9 +39,11 @@ export function createHandler({pricing, apiKey, model, origin, dist = resolve('d
         if(c.count>=rateLimit||daily>=maxDailyRequests||active>=4) return json(res,429,{error:'AI request limit reached. Please try later.'});
         c.count++; clients.set(ip,c);
         const input = await readJSON(req);
-        const context = buildContext(input, pricing(input?.zip));
+        if(input?.kind !== undefined && input.kind !== 'procedure-inquiry') throw new ReviewError('Unknown AI request type.');
+        const isInquiry = input?.kind === 'procedure-inquiry';
+        const context = isInquiry ? buildProcedureContext(input, pricing(input?.zip)) : buildContext(input, pricing(input?.zip));
         daily++; active++;
-        try { return json(res,200,await generate(context,{apiKey,model})); } finally { active--; }
+        try { return json(res,200,await (isInquiry ? generateInquiry : generate)(context,{apiKey,model})); } finally { active--; }
       }
       if (!['GET','HEAD'].includes(req.method)) return json(res,405,{error:'Method not allowed.'});
       let decoded;try{decoded=decodeURIComponent(path);}catch{return json(res,400,{error:'Invalid path.'});}

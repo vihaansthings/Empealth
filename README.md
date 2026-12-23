@@ -28,6 +28,14 @@ Use **My bills** to reopen or delete a bill, or download its original upload. Re
 
 This is browser-local storage, with no login or cross-device sync. Anyone using the same browser profile can access saved bills. Clearing site data, browser eviction, or private browsing can remove them; retain your own important originals. Files and library records are not uploaded to our server. Files uploaded before this feature was added cannot be recovered after their old session was closed.
 
+## Procedure inquiry drafts
+
+In **Explore prices** or **My procedures**, open a procedure, check the separate OpenAI consent box at the bottom, and select **Email draft to ask hospital**. No bill upload or confirmed bill line is needed. One request generates an editable email, call script, and short note to say to the doctor, tailored to the selected procedure. Questions cover availability, a written total-cost estimate, possible separate fees, referral/authorization requirements, insurance verification, scheduling, and assistance. Provider availability, prices, and coverage are never assumed.
+
+Switch formats without losing edits; copy or download any draft. Drafts are kept per procedure and ZIP only in memory for the current page session, separate from My bills and bill-negotiation drafts. Closing and reopening a pop-up retains them; refreshing the page clears them. Regenerating replaces all three drafts. Nothing is emailed, called, or booked automatically.
+
+The existing `/api/review` endpoint accepts a bounded `{kind: "procedure-inquiry", code, zip}` request with no extra fields. The server resolves procedure metadata from its own catalog and sends no uploaded bill, personal details, or synthetic price amounts to OpenAI. Requests share the bill endpoint's origin checks, rate and concurrency limits, server-only key, timeout, and non-stored [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) flow. Errors and canceled requests do not replace existing drafts. Original bill-review requests remain unchanged.
+
 ## AI review and email
 
 1. Scan a bill or enter lines manually. Check extracted amounts, codes, units and dates against the original.

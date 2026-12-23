@@ -52,3 +52,10 @@ test('procedure requests keep origin and shared rate limits and do not route int
     assert.equal(inquiries,1);assert.equal(reviews,0);
   } finally {await new Promise(resolve=>app.close(resolve));}
 });
+
+test('spoken doctor note stays in first person when the model uses third-person possessives', () => {
+  for(const possessive of ["the patient's", 'the patient’s']){
+    const parsed=parseInquiryResult(completed({...result,doctorNote:`Is this appropriate for ${possessive} situation?`}));
+    assert.equal(parsed.doctorNote,'Is this appropriate for my situation?');
+  }
+});
